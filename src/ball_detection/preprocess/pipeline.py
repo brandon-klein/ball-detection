@@ -1,5 +1,5 @@
 import csv
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
@@ -35,12 +35,26 @@ def write_labels_csv(path: Path, rows: Sequence[tuple[str, bool, Box | None]]) -
             writer.writerow([img, "true" if ball else "false", *coords])
 
 
-def build_dataset(extracted: Path, result: Path, clip: bool, workers: int | None = None) -> Summary:
+def build_dataset(
+    extracted: Path,
+    result: Path,
+    clip: bool,
+    workers: int | None = None,
+    progress: Callable[[str], None] | None = None,
+) -> Summary:
+    def report(msg: str) -> None:
+        if progress is not None:
+            progress(msg)
+
     if result.exists():
         raise PreprocessError(f"output folder already exists: {result}")
+    report("reading labels")
     samples, label_stats = collect_samples(extracted)
+    report(f"hashing {len(samples)} images")
     hashes = hash_images(extracted, [s.original for s in samples])
     kept, dedup_stats = drop_exact_duplicates(samples, hashes)
+    if not kept:
+        raise PreprocessError("no labelled images found in archive")
 
     jobs: list[tuple[Path, Path]] = []
     rows: list[tuple[str, bool, Box | None]] = []
@@ -50,6 +64,7 @@ def build_dataset(extracted: Path, result: Path, clip: bool, workers: int | None
         rel = f"{folder}/{i:05d}.png"
         box = None
         if sample.ball:
+            assert sample.diameter is not None
             try:
                 box = diameter_to_box(sample.diameter, clip)
                 if clip and box != diameter_to_box(sample.diameter, False):
@@ -59,6 +74,7 @@ def build_dataset(extracted: Path, result: Path, clip: bool, workers: int | None
         jobs.append((extracted / sample.original, result / rel))
         rows.append((rel, sample.ball, box))
 
+    report(f"re-saving {len(jobs)} images")
     result.mkdir(parents=True)
     (result / "ball").mkdir()
     (result / "noball").mkdir()

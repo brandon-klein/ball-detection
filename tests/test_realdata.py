@@ -1,5 +1,7 @@
+import subprocess
 from pathlib import Path
 
+import numpy as np
 import pytest
 from helpers import png_chunks
 
@@ -31,3 +33,13 @@ def test_real_archive(tmp_path, capsys):
     for p in sorted((out / "noball").iterdir())[::2500] + sorted((out / "ball").iterdir())[::300]:
         assert png_chunks(p.read_bytes()) == ["IHDR", "IDAT", "IEND"]
         assert load_image(p).shape == (480, 640, 3)
+    pairs = {
+        "ball/00001.png": "2016BerlinIntensivA/LowerGame2/2016BerlinIntensivG2A_Day2_00017292_L.png",
+        "ball/02515.png": "RoHOW2015C/RoHOW2015SoftFoamG1G_SoftFoamTests_00979969_U.png",
+        "noball/28371.png": "false/china2015/ChinaTest2015GAC1G_AnyCarpet_00092358_L.png",
+    }
+    orig = tmp_path / "orig"
+    orig.mkdir()
+    subprocess.run(["bsdtar", "-xf", str(ARCHIVE), "-C", str(orig), *pairs.values()], check=True)
+    for new, member in pairs.items():
+        assert np.array_equal(load_image(out / new), load_image(orig / member))

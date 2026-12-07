@@ -65,3 +65,17 @@ def test_existing_result_is_error(fixture_tree, tmp_path):
     out.mkdir()
     with pytest.raises(PreprocessError, match="already exists"):
         build_dataset(fixture_tree, out, clip=False, workers=1)
+
+
+def test_empty_result_is_an_error(tmp_path):
+    extracted = tmp_path / "extracted"
+    extracted.mkdir()
+    with pytest.raises(PreprocessError, match="no labelled images found in archive"):
+        build_dataset(extracted, tmp_path / "result", clip=False, workers=1)
+    assert not (tmp_path / "result").exists()
+
+
+def test_progress_callback(fixture_tree, tmp_path):
+    msgs = []
+    build_dataset(fixture_tree, tmp_path / "r", clip=False, workers=1, progress=msgs.append)
+    assert msgs == ["reading labels", "hashing 5 images", "re-saving 4 images"]

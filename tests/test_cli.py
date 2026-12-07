@@ -31,7 +31,11 @@ def test_end_to_end(archive_zip, tmp_path, capsys):
     assert (out / "labels.csv").read_text() == EXPECTED_CSV
     assert not (out / ".preprocess-tmp").exists()
     assert archive_zip.read_bytes() == before
-    assert "dropped (multiple balls): 1" in capsys.readouterr().out
+    captured = capsys.readouterr()
+    assert "dropped (multiple balls): 1" in captured.out
+    for phase in ("extracting archive", "hashing 5 images", "re-saving 4 images", "replacing outputs"):
+        assert phase in captured.err
+        assert phase not in captured.out
 
 
 def test_default_out_is_archive_folder(archive_zip):
@@ -84,14 +88,39 @@ def test_failure_keeps_previous_outputs(archive_zip, tmp_path, monkeypatch):
     assert not (out / ".preprocess-tmp").exists()
 
 
-def test_interrupt_cleans_staging(archive_zip, tmp_path, monkeypatch):
+def test_interrupt_cleans_staging(archive_zip, tmp_path, monkeypatch, capsys):
     def interrupt(*a, **k):
         raise KeyboardInterrupt
 
     monkeypatch.setattr(cli, "build_dataset", interrupt)
-    with pytest.raises(KeyboardInterrupt):
-        run(archive_zip, "--out", tmp_path / "out")
+    assert run(archive_zip, "--out", tmp_path / "out") == 130
+    assert "error: interrupted" in capsys.readouterr().err
     assert not (tmp_path / "out/.preprocess-tmp").exists()
+
+
+def test_unexpected_error_is_reported(archive_zip, tmp_path, monkeypatch, capsys):
+    def boom(*a, **k):
+        raise KeyError("x")
+
+    monkeypatch.setattr(cli, "build_dataset", boom)
+    assert run(archive_zip, "--out", tmp_path / "out") == 1
+    assert "unexpected KeyError" in capsys.readouterr().err
+    assert not (tmp_path / "out/.preprocess-tmp").exists()
+
+
+@pytest.mark.parametrize("members", [{"empty/": b""}, {"notes.txt": b"hello"}])
+def test_force_with_empty_result_keeps_previous(archive_zip, tmp_path, capsys, members):
+    out = tmp_path / "out"
+    assert run(archive_zip, "--out", out) == 0
+    bad = tmp_path / "bad.zip"
+    with zipfile.ZipFile(bad, "w") as zf:
+        for name, data in members.items():
+            zf.writestr(name, data)
+    capsys.readouterr()
+    assert run(bad, "--out", out, "--force") == 1
+    assert "no labelled images found in archive" in capsys.readouterr().err
+    assert (out / "labels.csv").read_text() == EXPECTED_CSV
+    assert not (out / ".preprocess-tmp").exists()
 
 
 def test_clip_flag(archive_zip, tmp_path):

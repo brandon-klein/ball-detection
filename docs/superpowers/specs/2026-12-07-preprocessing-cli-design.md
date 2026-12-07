@@ -1,7 +1,7 @@
 # Preprocessing CLI — Design
 
 Date: 2026-12-07
-Status: draft, awaiting approval (revision 2)
+Status: approved (revision 2, output folders ball/ and noball/)
 Source spec: `~/Documents/Studium/Maschinelles Lernen in der Robotik/Preprocessing.md`
 
 ## Intent

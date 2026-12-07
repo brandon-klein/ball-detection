@@ -69,14 +69,25 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"error: {e}", file=sys.stderr)
         return 1
 
+    def log(msg: str) -> None:
+        print(msg, file=sys.stderr)
+
     try:
+        log("extracting archive")
         extract_archive(archive, staging / "extracted")
-        summary = build_dataset(staging / "extracted", staging / "result", args.clip_boxes)
-        _swap_in(staging / "result", staging / "old", out, existing)
+        summary = build_dataset(staging / "extracted", staging / "result", args.clip_boxes, progress=log)
         print(format_summary(summary))
+        log("replacing outputs")
+        _swap_in(staging / "result", staging / "old", out, existing)
         return 0
     except (PreprocessError, OSError) as e:
         print(f"error: {e}", file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        print("error: interrupted", file=sys.stderr)
+        return 130
+    except Exception as e:
+        print(f"error: unexpected {type(e).__name__}: {e}", file=sys.stderr)
         return 1
     finally:
         shutil.rmtree(staging, ignore_errors=True)
