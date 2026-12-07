@@ -25,6 +25,26 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+def _swap_in(result: Path, old: Path, out: Path, existing: Sequence[str]) -> None:
+    """Move existing outputs aside, then move the new ones in; undo everything on failure."""
+    old.mkdir()
+    moved_old: list[str] = []
+    placed: list[str] = []
+    try:
+        for name in existing:
+            (out / name).rename(old / name)
+            moved_old.append(name)
+        for name in OUTPUT_NAMES:
+            (result / name).rename(out / name)
+            placed.append(name)
+    except BaseException:
+        for name in placed:
+            (out / name).rename(result / name)
+        for name in moved_old:
+            (old / name).rename(out / name)
+        raise
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = _parse_args(argv)
     archive: Path = args.archive
@@ -52,14 +72,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         extract_archive(archive, staging / "extracted")
         summary = build_dataset(staging / "extracted", staging / "result", args.clip_boxes)
-        for name in existing:
-            target = out / name
-            if target.is_dir():
-                shutil.rmtree(target)
-            else:
-                target.unlink()
-        for name in OUTPUT_NAMES:
-            (staging / "result" / name).rename(out / name)
+        _swap_in(staging / "result", staging / "old", out, existing)
         print(format_summary(summary))
         return 0
     except (PreprocessError, OSError) as e:

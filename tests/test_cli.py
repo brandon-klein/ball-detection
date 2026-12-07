@@ -1,4 +1,5 @@
 import zipfile
+from pathlib import Path
 
 import pytest
 from helpers import EXPECTED_CSV
@@ -96,3 +97,25 @@ def test_interrupt_cleans_staging(archive_zip, tmp_path, monkeypatch):
 def test_clip_flag(archive_zip, tmp_path):
     assert run(archive_zip, "--out", tmp_path / "o", "--clip-boxes") == 0
     assert "ball/00002.png,true,0,297,60,386" in (tmp_path / "o/labels.csv").read_text()
+
+
+def test_failed_swap_restores_previous_outputs(archive_zip, tmp_path, monkeypatch, capsys):
+    out = tmp_path / "out"
+    assert run(archive_zip, "--out", out) == 0
+    (out / "ball" / "marker.txt").write_text("keep")
+    (out / "labels.csv").write_text("old")
+
+    real_rename = Path.rename
+
+    def flaky(self, target):
+        if self.name == "labels.csv" and self.parent.name == "result":
+            raise OSError("disk on fire")
+        return real_rename(self, target)
+
+    monkeypatch.setattr(Path, "rename", flaky)
+    assert run(archive_zip, "--out", out, "--force") == 1
+    assert "disk on fire" in capsys.readouterr().err
+    assert (out / "labels.csv").read_text() == "old"
+    assert (out / "ball" / "marker.txt").read_text() == "keep"
+    assert (out / "noball").is_dir()
+    assert not (out / ".preprocess-tmp").exists()
