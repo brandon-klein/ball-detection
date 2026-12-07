@@ -20,3 +20,6 @@ addopts = "-m 'not realdata'"
 dev = [
     "pytest>=9.2.0",
 ]
+
+[project.scripts]
+preprocess = "ball_detection.preprocess.cli:main"
