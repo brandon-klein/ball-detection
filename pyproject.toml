@@ -1,0 +1,22 @@
+[project]
+name = "ball-detection"
+version = "0.1.0"
+requires-python = ">=3.13"
+dependencies = [
+    "mlx-data>=0.2.0",
+    "numpy>=2.5.5",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.5,<0.14"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["realdata: runs on data/images+labels2016.rar (slow, needs ~30 GB free disk)"]
+addopts = "-m 'not realdata'"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
