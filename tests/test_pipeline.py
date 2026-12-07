@@ -58,3 +58,10 @@ def test_format_summary():
         "ball: 2\n"
         "noball: 2")
     assert "boxes clipped" not in format_summary(dataclasses.replace(s, boxes_clipped=None))
+
+
+def test_existing_result_is_error(fixture_tree, tmp_path):
+    out = tmp_path / "result"
+    out.mkdir()
+    with pytest.raises(PreprocessError, match="already exists"):
+        build_dataset(fixture_tree, out, clip=False, workers=1)

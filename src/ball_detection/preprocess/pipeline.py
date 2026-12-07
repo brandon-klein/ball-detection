@@ -36,6 +36,8 @@ def write_labels_csv(path: Path, rows: Sequence[tuple[str, bool, Box | None]]) -
 
 
 def build_dataset(extracted: Path, result: Path, clip: bool, workers: int | None = None) -> Summary:
+    if result.exists():
+        raise PreprocessError(f"output folder already exists: {result}")
     samples, label_stats = collect_samples(extracted)
     hashes = hash_images(extracted, [s.original for s in samples])
     kept, dedup_stats = drop_exact_duplicates(samples, hashes)
